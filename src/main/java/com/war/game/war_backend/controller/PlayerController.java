@@ -158,10 +158,16 @@ public class PlayerController {
       summary = "Atualizar dados do jogador",
       description = "Atualiza informações do jogador pelo ID.")
   @ApiResponse(responseCode = "200", description = "Jogador atualizado com sucesso")
+  @ApiResponse(
+      responseCode = "403",
+      description = "O jogador autenticado só pode atualizar o próprio perfil")
   @ApiResponse(responseCode = "404", description = "Jogador não encontrado")
   @ApiResponse(responseCode = "409", description = "Nome de usuário ou e-mail já existe")
   public ResponseEntity<PlayerDto> updatePlayer(
-      @PathVariable Long id, @RequestBody PlayerUpdateDto updateDto) {
+      @PathVariable Long id, @RequestBody PlayerUpdateDto updateDto, Principal principal) {
+    if (!isOwnProfile(id, principal)) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
     try {
       Player updated = playerService.updatePlayer(id, updateDto);
       PlayerDto dto =
@@ -172,6 +178,18 @@ public class PlayerController {
       return ResponseEntity.status(HttpStatus.CONFLICT).body(null);
     } catch (IllegalArgumentException e) {
       return ResponseEntity.notFound().build();
+    }
+  }
+
+  /** True only when the authenticated user is the player identified by {@code id}. */
+  private boolean isOwnProfile(Long id, Principal principal) {
+    if (principal == null) {
+      return false;
+    }
+    try {
+      return playerService.getPlayerByUsername(principal.getName()).getId().equals(id);
+    } catch (IllegalArgumentException e) {
+      return false;
     }
   }
 }

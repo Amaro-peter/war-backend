@@ -2,6 +2,8 @@ package com.war.game.war_backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -235,11 +237,16 @@ class PlayerControllerWebTest {
     updatedPlayer.setEmail("novo@email.com");
     updatedPlayer.setImageUrl("nova-imagem.jpg");
 
+    Player owner = new Player();
+    owner.setId(1L);
+    owner.setUsername("usuario1");
+    when(playerService.getPlayerByUsername("usuario1")).thenReturn(owner);
     when(playerService.updatePlayer(eq(1L), any(PlayerUpdateDto.class))).thenReturn(updatedPlayer);
 
     mockMvc
         .perform(
             patch(PLAYERS_ENDPOINT + "/1")
+                .principal(() -> "usuario1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updateDto)))
         .andExpect(status().isOk())
@@ -253,14 +260,40 @@ class PlayerControllerWebTest {
     PlayerUpdateDto updateDto = new PlayerUpdateDto();
     updateDto.setEmail("novo@email.com");
 
+    Player owner = new Player();
+    owner.setId(1L);
+    owner.setUsername("usuario1");
+    when(playerService.getPlayerByUsername("usuario1")).thenReturn(owner);
     when(playerService.updatePlayer(eq(1L), any(PlayerUpdateDto.class)))
         .thenThrow(new IllegalArgumentException("Jogador não encontrado"));
 
     mockMvc
         .perform(
             patch(PLAYERS_ENDPOINT + "/1")
+                .principal(() -> "usuario1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updateDto)))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void patchPlayer_returns403_whenEditingAnotherPlayersProfile() throws Exception {
+    PlayerUpdateDto updateDto = new PlayerUpdateDto();
+    updateDto.setUsername("hijacked");
+
+    Player intruder = new Player();
+    intruder.setId(2L);
+    intruder.setUsername("usuario2");
+    when(playerService.getPlayerByUsername("usuario2")).thenReturn(intruder);
+
+    mockMvc
+        .perform(
+            patch(PLAYERS_ENDPOINT + "/1")
+                .principal(() -> "usuario2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateDto)))
+        .andExpect(status().isForbidden());
+
+    verify(playerService, never()).updatePlayer(any(), any());
   }
 }

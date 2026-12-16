@@ -131,9 +131,10 @@ class PlayerControllerUnitTest {
     updatedPlayer.setEmail("novo@email.com");
     updatedPlayer.setImageUrl("nova-imagem.jpg");
 
+    when(playerService.getPlayerByUsername("usuario1")).thenReturn(playerWithId(1L, "usuario1"));
     when(playerService.updatePlayer(1L, updateDto)).thenReturn(updatedPlayer);
 
-    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto);
+    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto, () -> "usuario1");
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertNotNull(response.getBody());
@@ -147,12 +148,58 @@ class PlayerControllerUnitTest {
     PlayerUpdateDto updateDto = new PlayerUpdateDto();
     updateDto.setEmail("novo@email.com");
 
+    when(playerService.getPlayerByUsername("usuario1")).thenReturn(playerWithId(1L, "usuario1"));
     when(playerService.updatePlayer(1L, updateDto))
         .thenThrow(new IllegalArgumentException("Jogador não encontrado"));
 
-    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto);
+    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto, () -> "usuario1");
 
     assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     verify(playerService, times(1)).updatePlayer(1L, updateDto);
+  }
+
+  @Test
+  void updatePlayer_returnsForbidden_whenEditingAnotherPlayersProfile() {
+    PlayerUpdateDto updateDto = new PlayerUpdateDto();
+    updateDto.setUsername("hijacked");
+
+    when(playerService.getPlayerByUsername("usuario2")).thenReturn(playerWithId(2L, "usuario2"));
+
+    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto, () -> "usuario2");
+
+    assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    verify(playerService, never()).updatePlayer(any(), any());
+  }
+
+  @Test
+  void updatePlayer_returnsForbidden_whenNotAuthenticated() {
+    PlayerUpdateDto updateDto = new PlayerUpdateDto();
+    updateDto.setUsername("hijacked");
+
+    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto, null);
+
+    assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    verify(playerService, never()).updatePlayer(any(), any());
+  }
+
+  @Test
+  void updatePlayer_returnsForbidden_whenAuthenticatedUserNoLongerExists() {
+    PlayerUpdateDto updateDto = new PlayerUpdateDto();
+    updateDto.setEmail("novo@email.com");
+
+    when(playerService.getPlayerByUsername("ghost"))
+        .thenThrow(new IllegalArgumentException("Jogador não encontrado."));
+
+    ResponseEntity<PlayerDto> response = controller.updatePlayer(1L, updateDto, () -> "ghost");
+
+    assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    verify(playerService, never()).updatePlayer(any(), any());
+  }
+
+  private static Player playerWithId(Long id, String username) {
+    Player player = new Player();
+    player.setId(id);
+    player.setUsername(username);
+    return player;
   }
 }
