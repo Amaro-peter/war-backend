@@ -43,7 +43,6 @@ public class SecurityConfig {
         Arrays.asList(
             "http://localhost:5173",
             "http://localhost:3000",
-            "https://war-frontend-two.vercel.app",
             "https://war-frontend-ten.vercel.app")); // Mais permissivo para desenvolvimento
     configuration.setAllowedMethods(
         Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
